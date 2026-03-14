@@ -1,20 +1,35 @@
 import os
+import ssl
 from typing import List, Dict, Any, Optional
 import chromadb
-from chromadb.config import Settings
-from sentence_transformers import SentenceTransformer
+import httpx
+from openai import OpenAI
+from dotenv import load_dotenv
 
 from .document_loader import Document
 
+load_dotenv()
+
 
 class VectorStore:
-    """Vector store using ChromaDB and Sentence Transformers for embeddings."""
+    """Vector store using ChromaDB and NVIDIA embeddings."""
     
     def __init__(self, persist_directory: str = "chroma_db", collection_name: str = "documents"):
         self.persist_directory = persist_directory
         self.collection_name = collection_name
         
-        self.embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
+        api_key = os.getenv("NVIDIA_API_KEY")
+        if api_key:
+            http_client = httpx.Client(verify=False)
+            self.embedding_client = OpenAI(
+                base_url="https://integrate.api.nvidia.com/v1",
+                api_key=api_key,
+                http_client=http_client
+            )
+            self.embedding_model = "nvidia/nv-embedqa-e5-v5"
+        else:
+            self.embedding_client = None
+            self.embedding_model = None
         
         self.client = chromadb.PersistentClient(path=persist_directory)
         
@@ -29,7 +44,7 @@ class VectorStore:
             return
         
         contents = [doc.content for doc in documents]
-        embeddings = self.embedding_model.encode(contents).tolist()
+        embeddings = self._get_embeddings(contents)
         
         existing_count = self.collection.count()
         ids = [f"doc_{existing_count + i}" for i in range(len(documents))]
@@ -47,7 +62,7 @@ class VectorStore:
     
     def search(self, query: str, n_results: int = 5) -> List[Dict[str, Any]]:
         """Search for similar documents."""
-        query_embedding = self.embedding_model.encode([query]).tolist()
+        query_embedding = self._get_embeddings([query])
         
         results = self.collection.query(
             query_embeddings=query_embedding,
@@ -78,3 +93,22 @@ class VectorStore:
             metadata={"hnsw:space": "cosine"}
         )
         print("Vector store cleared.")
+    
+    def _get_embeddings(self, texts: List[str]) -> List[List[float]]:
+        """Get embeddings using NVIDIA API."""
+        if not self.embedding_client:
+            raise ValueError("NVIDIA_API_KEY not set - cannot generate embeddings")
+        
+        embeddings = []
+        for text in texts:
+            text = text[:8000] if len(text) > 8000 else text
+            
+            response = self.embedding_client.embeddings.create(
+                input=[text],
+                model=self.embedding_model,
+                encoding_format="float",
+                extra_body={"input_type": "query", "truncate": "END"}
+            )
+            embeddings.append(response.data[0].embedding)
+        
+        return embeddings

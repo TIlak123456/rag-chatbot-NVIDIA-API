@@ -1,6 +1,7 @@
 import os
 from typing import List, Dict, Any, Optional
-from anthropic import Anthropic
+import httpx
+from openai import OpenAI
 from dotenv import load_dotenv
 
 from .vector_store import VectorStore
@@ -9,7 +10,7 @@ load_dotenv()
 
 
 class RAGEngine:
-    """RAG engine that combines retrieval with Claude for answer generation."""
+    """RAG engine that combines retrieval with NVIDIA Llama 4 Scout for answer generation."""
     
     SYSTEM_PROMPT = """You are a helpful assistant that answers questions based on the provided context.
     
@@ -21,11 +22,17 @@ Instructions:
 - Do not make up information that isn't in the context"""
     
     def __init__(self, vector_store: Optional[VectorStore] = None):
-        api_key = os.getenv("ANTHROPIC_API_KEY")
+        api_key = os.getenv("NVIDIA_API_KEY")
         if not api_key:
-            raise ValueError("ANTHROPIC_API_KEY environment variable is not set")
+            raise ValueError("NVIDIA_API_KEY environment variable is not set")
         
-        self.client = Anthropic(api_key=api_key)
+        http_client = httpx.Client(verify=False)
+        self.client = OpenAI(
+            base_url="https://integrate.api.nvidia.com/v1",
+            api_key=api_key,
+            http_client=http_client
+        )
+        self.model = "meta/llama-3.1-8b-instruct"
         self.vector_store = vector_store or VectorStore()
         self.conversation_history: List[Dict[str, str]] = []
     
@@ -60,14 +67,16 @@ Please answer the question based on the context provided above."""
             "content": user_message
         })
         
-        response = self.client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+        messages = [{"role": "system", "content": self.SYSTEM_PROMPT}] + self.conversation_history
+        
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=messages,
             max_tokens=1024,
-            system=self.SYSTEM_PROMPT,
-            messages=self.conversation_history
+            temperature=0.7
         )
         
-        assistant_message = response.content[0].text
+        assistant_message = response.choices[0].message.content
         
         self.conversation_history.append({
             "role": "assistant",
