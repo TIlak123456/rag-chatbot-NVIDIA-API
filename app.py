@@ -110,8 +110,8 @@ def main():
     rag_engine = get_rag_engine()
     
     if rag_engine is None:
-        st.error("⚠️ ANTHROPIC_API_KEY not set. Please add it to your .env file.")
-        st.code("ANTHROPIC_API_KEY=your_key_here", language="bash")
+        st.error("⚠️ NVIDIA_API_KEY not set. Please add it to your .env file.")
+        st.code("NVIDIA_API_KEY=your_key_here", language="bash")
         return
     
     if "messages" not in st.session_state:

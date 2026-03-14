@@ -4,7 +4,7 @@ A simple chatbot that answers questions from your documents using Retrieval-Augm
 
 ## Tech Stack
 
-- **LLM**: Anthropic Claude
+- **LLM**: NVIDIA Llama 4 Scout
 - **Vector Database**: ChromaDB (local, free)
 - **Embeddings**: Sentence Transformers (local, free)
 - **UI**: Streamlit
@@ -31,12 +31,12 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env` and add your Anthropic API key:
+Edit `.env` and add your NVIDIA API key:
 ```
-ANTHROPIC_API_KEY=your_api_key_here
+NVIDIA_API_KEY=your_api_key_here
 ```
 
-Get your API key from: https://console.anthropic.com/
+Get your API key from: https://build.nvidia.com/
 
 ### 4. Add Documents
 
